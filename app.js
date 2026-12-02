@@ -32,8 +32,6 @@ const L={
   camp_status:{planejamento:["Planejamento","neutral"],aprovada:["Aprovada","ok"],concluida:["Concluída","sug"],cancelada:["Cancelada","neutral"]},
   perfil:{admin:"Administrador",consulta:"Consulta"},
   doc_tipo:{rg_cpf:"RG / CPF",ctps:"CTPS",comprovante_residencia:"Comprovante de residência",contrato:"Contrato de trabalho",aditivo:"Aditivo contratual",certidao:"Certidão",diploma:"Diploma",certificado:"Certificado",titulo_eleitor:"Título de eleitor",reservista:"Reservista",cnh:"CNH",foto:"Foto 3x4",termo:"Termo assinado",declaracao:"Declaração",outro:"Outro"},
-  exame_tipo:{admissional:"Admissional",periodico:"Periódico",retorno_trabalho:"Retorno ao trabalho",mudanca_risco:"Mudança de risco",demissional:"Demissional"},
-  exame_res:{apto:["Apto","ok"],apto_restricao:["Apto c/ restrição","pend"],inapto:["Inapto","no"]},
   trein_cat:{nr:"NR (norma regulamentadora)",integracao:"Integração",interno:"Interno",externo:"Externo",obrigatorio:"Obrigatório",desenvolvimento:"Desenvolvimento"},
   part_status:{agendado:["Agendado","pend"],concluido:["Concluído","ok"],reprovado:["Reprovado","no"],faltou:["Faltou","neutral"]},
   ocor_tipo:{advertencia_verbal:["Advertência verbal","pend"],advertencia_escrita:["Advertência escrita","no"],suspensao:["Suspensão","no"],elogio:["Elogio","ok"],feedback:["Feedback","sug"],acidente_trabalho:["Acidente de trabalho","no"],falta_injustificada:["Falta injustificada","pend"],atraso:["Atraso","neutral"],outro:["Outro","neutral"]},
@@ -243,26 +241,22 @@ document.addEventListener("click",e=>{
 const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 
 /* ================= MÓDULOS ================= */
-const TABS=[["painel","Painel"],["funcionarios","Funcionários"],["documentos","Documentos"],["ferias","Férias"],["atestados","Atestados"],["exames","Exames (ASO)"],["treinamentos","Treinamentos"],["ocorrencias","Ocorrências"],["beneficios","Benefícios"],["avaliacoes","Avaliações"],["pdi","PDI"],["candidatos","Candidatos"],["vagas","Vagas"],["campanhas","Campanhas"],["cadastros","Cadastros"]];
+const TABS=[["painel","Painel"],["funcionarios","Funcionários"],["documentos","Documentos"],["ferias","Férias"],["atestados","Atestados"],["treinamentos","Treinamentos"],["ocorrencias","Ocorrências"],["beneficios","Benefícios"],["avaliacoes","Avaliações"],["pdi","PDI"],["candidatos","Candidatos"],["vagas","Vagas"],["campanhas","Campanhas"],["cadastros","Cadastros"]];
 const main=$("#main");
 
 /* ----- Painel ----- */
 async function viewPainel(){
   const sb=S.sb,t=today(),em30=addDays(t,30),mes=t.slice(0,7);
-  const [fer,ate,cand,exa,par,docs]=await Promise.all([
+  const [fer,ate,cand,par,docs]=await Promise.all([
     sb.from("ferias_periodos").select("id,funcionario_id,data_inicio,data_fim,dias,status").gte("data_fim",t).lte("data_inicio",em30).neq("status","cancelada").order("data_inicio"),
     sb.from("atestados").select("id,dias,data_inicio").gte("data_inicio",mes+"-01"),
     sb.from("candidatos").select("id,etapa"),
-    sb.from("exames_ocupacionais").select("funcionario_id,tipo,data_exame,data_vencimento").neq("tipo","demissional"),
     sb.from("treinamento_participacoes").select("funcionario_id,treinamento_id,data_realizacao,data_vencimento,status").eq("status","concluido"),
     sb.from("documentos_funcionario").select("funcionario_id,tipo,data_validade").lte("data_validade",em30)
   ]);
   /* alertas */
   const ativosIds=new Set(S.lk.funcionarios.filter(x=>x.situacao!=="desligado").map(x=>x.id));
   const alerts=[];
-  ultimoPorFunc(exa.data||[],r=>r.funcionario_id).forEach(e=>{if(ativosIds.has(e.funcionario_id)&&e.data_vencimento&&e.data_vencimento<=em30)alerts.push({d:e.data_vencimento,txt:`ASO de ${nomeFunc(e.funcionario_id)}`,tab:"exames"})});
-  const comAso=new Set((exa.data||[]).map(e=>e.funcionario_id));
-  const semAso=[...ativosIds].filter(id=>!comAso.has(id)).length;
   ultimoPorFunc(par.data||[],r=>r.funcionario_id+"-"+r.treinamento_id).forEach(p=>{if(ativosIds.has(p.funcionario_id)&&p.data_vencimento&&p.data_vencimento<=em30)alerts.push({d:p.data_vencimento,txt:`${(byId(S.lk.treinamentos,p.treinamento_id)||{}).nome||"Treinamento"} · ${nomeFunc(p.funcionario_id)}`,tab:"treinamentos"})});
   (docs.data||[]).forEach(d=>{if(ativosIds.has(d.funcionario_id))alerts.push({d:d.data_validade,txt:`${lab("doc_tipo",d.tipo)} de ${nomeFunc(d.funcionario_id)}`,tab:"documentos"})});
   /* contrato de experiência (CLT): 45 e 90 dias após admissão */
@@ -288,8 +282,7 @@ async function viewPainel(){
       <div><span class="k">Candidatos em processo</span><span class="v">${emProc}</span></div>
     </div></section>
   <section class="panel"><h3>Atenção: vencimentos e prazos</h3>
-    ${semAso?`<p class="msg err">${semAso} funcionário(s) ativo(s) sem ASO registrado. <button class="btn sm" data-go="exames">Ver</button></p>`:""}
-    ${alerts.length?`<div class="sublist">${alerts.map(a=>`<div class="row"><span>${esc(a.txt)}</span><span class="actions">${a.exp?`<span class="pill sug">${fd(a.d)}</span>`:venc(a.d)}<button class="btn sm ghost" data-go="${a.tab}">Abrir</button></span></div>`).join("")}</div>`:`<p class="hint">Nada vencendo nos próximos 30 dias (ASO, treinamentos, documentos) nem contratos de experiência terminando nos próximos 15 dias.</p>`}
+    ${alerts.length?`<div class="sublist">${alerts.map(a=>`<div class="row"><span>${esc(a.txt)}</span><span class="actions">${a.exp?`<span class="pill sug">${fd(a.d)}</span>`:venc(a.d)}<button class="btn sm ghost" data-go="${a.tab}">Abrir</button></span></div>`).join("")}</div>`:`<p class="hint">Nada vencendo nos próximos 30 dias (treinamentos, documentos) nem contratos de experiência terminando nos próximos 15 dias.</p>`}
   </section>
   <div class="two">
     <section class="panel"><h3>Férias nos próximos 30 dias</h3>
@@ -320,14 +313,13 @@ async function openFuncionario(id){
   if(id){const {data,error}=await S.sb.from("funcionarios").select("*").eq("id",id).single();if(error){toast(errMsg(error));return}rec=data}
   recordForm({table:"funcionarios",title:rec.nome_completo||"Funcionário",fields:FUNC_FIELDS,rec,defaults:{situacao:"ativo",tipo_contrato:"clt"},
     extras:async(r,box)=>{
-      const [h,fp,at,av,pd,dc,ex,tp,oc,fb]=await Promise.all([
+      const [h,fp,at,av,pd,dc,tp,oc,fb]=await Promise.all([
         S.sb.from("historico_funcionario").select("*").eq("funcionario_id",r.id).order("alterado_em",{ascending:false}),
         S.sb.from("ferias_periodos").select("*").eq("funcionario_id",r.id).order("data_inicio",{ascending:false}),
         S.sb.from("atestados").select("*").eq("funcionario_id",r.id).order("data_inicio",{ascending:false}),
         S.sb.from("avaliacoes").select("id,data_avaliacao,tipo,status").eq("funcionario_id",r.id).order("data_avaliacao",{ascending:false}),
         S.sb.from("pdis").select("id,titulo,status,periodo_fim").eq("funcionario_id",r.id).order("periodo_inicio",{ascending:false}),
         S.sb.from("documentos_funcionario").select("*").eq("funcionario_id",r.id).order("tipo"),
-        S.sb.from("exames_ocupacionais").select("*").eq("funcionario_id",r.id).order("data_exame",{ascending:false}),
         S.sb.from("treinamento_participacoes").select("*").eq("funcionario_id",r.id).order("data_realizacao",{ascending:false}),
         S.sb.from("ocorrencias").select("*").eq("funcionario_id",r.id).order("data",{ascending:false}),
         S.sb.from("funcionario_beneficios").select("*").eq("funcionario_id",r.id)
@@ -338,7 +330,6 @@ async function openFuncionario(id){
       box.innerHTML=`
         <div class="phead"><h3>Documentos</h3>${isAdmin()?`<button class="btn sm" id="fDoc">+ Anexar documento</button>`:""}</div>
         ${L0(dc,d=>`<div class="row"><span>${esc(lab("doc_tipo",d.tipo))}${d.descricao?` · <span class="sub">${esc(d.descricao)}</span>`:""}</span><span class="actions">${d.data_validade?venc(d.data_validade):""}${fileBtn(d.arquivo_path)}</span></div>`,"Nenhum documento anexado.")}
-        <h3>Exames (ASO)</h3>${L0(ex,e=>`<div class="row"><span>${esc(lab("exame_tipo",e.tipo))} · ${fd(e.data_exame)} ${pill("exame_res",e.resultado)}</span><span class="actions">${venc(e.data_vencimento)}${fileBtn(e.arquivo_path)}</span></div>`,"Nenhum exame registrado.")}
         <h3>Treinamentos</h3>${L0(tp,p=>`<div class="row"><span>${esc((byId(S.lk.treinamentos,p.treinamento_id)||{}).nome||"—")} · ${fd(p.data_realizacao)}</span><span class="actions">${pill("part_status",p.status)}${p.data_vencimento?venc(p.data_vencimento):""}</span></div>`,"Nenhum treinamento registrado.")}
         <h3>Benefícios</h3>${L0(fb,b=>`<div class="row"><span>${esc((byId(S.lk.beneficios,b.beneficio_id)||{}).nome||"—")} · desde ${fd(b.data_inicio)}${b.data_fim?" até "+fd(b.data_fim):""}</span><span class="sub">${b.valor_desconto?"desconto "+brl(b.valor_desconto):""}</span></div>`,"Nenhum benefício vinculado.")}
         <h3>Ocorrências</h3>${L0(oc,o=>`<div class="row"><span>${fd(o.data)} · <span class="sub">${esc((o.descricao||"").slice(0,90))}</span></span>${pill("ocor_tipo",o.tipo)}</div>`,"Nenhuma ocorrência.")}
@@ -670,35 +661,6 @@ async function viewDocumentos(){
   const n=$("#novo");if(n)n.onclick=()=>recordForm({table:"documentos_funcionario",title:"Documento",fields:DOC_FIELDS,defaults:{tipo:"outro"}});
 }
 
-/* ----- Exames ocupacionais (ASO) ----- */
-const EX_FIELDS=[{k:"funcionario_id",l:"Funcionário",t:"fk",fk:"funcionarios",req:true,full:true},{k:"tipo",l:"Tipo de exame",t:"select",o:"exame_tipo",req:true},{k:"data_exame",l:"Data do exame",t:"date",req:true},{k:"data_vencimento",l:"Vencimento",t:"date",help:"Em branco = 12 meses após o exame (exceto demissional)"},{k:"resultado",l:"Resultado",t:"select",o:"exame_res",req:true},{k:"clinica",l:"Clínica"},{k:"medico",l:"Médico (CRM)"},{k:"arquivo_path",l:"ASO digitalizado",t:"file",folder:"aso"},{k:"observacao",l:"Observação",t:"textarea"}];
-const exBefore=d=>{if(!d.data_vencimento&&d.tipo!=="demissional")d.data_vencimento=addMonths(d.data_exame,12);return d};
-async function viewExames(){
-  const f=S.f.ex||(S.f.ex={q:"",modo:"situacao"});
-  const {data,error}=await S.sb.from("exames_ocupacionais").select("*").order("data_exame",{ascending:false});
-  if(error)throw error;
-  const t=today();
-  const tool=`<div class="toolbar"><div class="chips"><button data-m="situacao" aria-pressed="${f.modo==="situacao"}">Situação por funcionário</button><button data-m="todos" aria-pressed="${f.modo==="todos"}">Todos os exames</button></div>${searchBox("q",f.q)}</div>`;
-  let rows,cols;
-  if(f.modo==="situacao"){
-    const ult=new Map(ultimoPorFunc(data.filter(x=>x.tipo!=="demissional"),r=>r.funcionario_id).map(r=>[r.funcionario_id,r]));
-    rows=S.lk.funcionarios.filter(x=>x.situacao!=="desligado"&&(!f.q||norm(x.nome_completo).includes(norm(f.q)))).map(fn=>({fn,e:ult.get(fn.id),id:fn.id}));
-    const rank=r=>!r.e?0:!r.e.data_vencimento?3:r.e.data_vencimento<t?1:r.e.data_vencimento<=addDays(t,30)?2:3;
-    rows.sort((a,b)=>rank(a)-rank(b)||a.fn.nome_completo.localeCompare(b.fn.nome_completo));
-    const sem=rows.filter(r=>!r.e).length,venc_=rows.filter(r=>r.e&&r.e.data_vencimento&&r.e.data_vencimento<t).length,breve=rows.filter(r=>r.e&&r.e.data_vencimento>=t&&r.e.data_vencimento<=addDays(t,30)).length;
-    main.innerHTML=panel("Exames ocupacionais (ASO)",tool+`<div class="kpis"><div><span class="k">Sem ASO registrado</span><span class="v">${sem}</span></div><div><span class="k">Vencidos</span><span class="v" style="color:var(--no)">${venc_}</span></div><div><span class="k">Vencem em 30 dias</span><span class="v" style="color:var(--pend)">${breve}</span></div></div>`+
-      table([{h:"Funcionário",f:r=>`<b>${esc(r.fn.nome_completo)}</b>`},{h:"Último exame",f:r=>r.e?`${fd(r.e.data_exame)} <span class="sub">${esc(lab("exame_tipo",r.e.tipo))}</span>`:`<span class="pill no">Sem registro</span>`},{h:"Resultado",f:r=>r.e?pill("exame_res",r.e.resultado):"—"},{h:"Vencimento",f:r=>r.e?venc(r.e.data_vencimento):"—"},{h:"ASO",f:r=>r.e?fileBtn(r.e.arquivo_path):"—"}],rows,true),`<button class="btn primary" id="novo">+ Registrar exame</button>`);
-    wireTable(main,rows,r=>r.e?recordForm({table:"exames_ocupacionais",title:"ASO · "+r.fn.nome_completo,fields:EX_FIELDS,rec:r.e,beforeSave:exBefore}):recordForm({table:"exames_ocupacionais",title:"ASO",fields:EX_FIELDS,defaults:{funcionario_id:r.fn.id,tipo:"periodico",resultado:"apto",data_exame:t},beforeSave:exBefore}));
-  }else{
-    rows=funcFilter(data,f.q);
-    main.innerHTML=panel("Exames ocupacionais (ASO)",tool+table([{h:"Funcionário",f:r=>`<b>${esc(nomeFunc(r.funcionario_id))}</b>`},{h:"Tipo",f:r=>esc(lab("exame_tipo",r.tipo))},{h:"Data",f:r=>fd(r.data_exame)},{h:"Resultado",f:r=>pill("exame_res",r.resultado)},{h:"Vencimento",f:r=>venc(r.data_vencimento)},{h:"Clínica",f:r=>esc(r.clinica||"—")},{h:"ASO",f:r=>fileBtn(r.arquivo_path)}],rows,true),`<button class="btn primary" id="novo">+ Registrar exame</button>`);
-    wireTable(main,rows,r=>recordForm({table:"exames_ocupacionais",title:"ASO · "+nomeFunc(r.funcionario_id),fields:EX_FIELDS,rec:r,beforeSave:exBefore}));
-  }
-  main.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{f.modo=b.dataset.m;viewExames()});
-  $("#q").onchange=e=>{f.q=e.target.value;viewExames()};
-  const n=$("#novo");if(n)n.onclick=()=>recordForm({table:"exames_ocupacionais",title:"Exame",fields:EX_FIELDS,defaults:{tipo:"periodico",resultado:"apto",data_exame:t},beforeSave:exBefore});
-}
-
 /* ----- Treinamentos ----- */
 const TR_FIELDS=[{k:"nome",l:"Nome do treinamento",req:true,full:true},{k:"categoria",l:"Categoria",t:"select",o:"trein_cat",req:true},{k:"carga_horaria",l:"Carga horária (h)",t:"number"},{k:"validade_meses",l:"Validade (meses)",t:"number",help:"Em branco = não vence"},{k:"instrutor",l:"Instrutor / empresa"},{k:"ativo",l:"Situação",t:"select",o:[["true","Ativo"],["false","Inativo"]],req:true},{k:"descricao",l:"Conteúdo / descrição",t:"textarea"}];
 const PART_FIELDS=[{k:"funcionario_id",l:"Funcionário",t:"fk",fk:"funcionarios",req:true,full:true},{k:"treinamento_id",l:"Treinamento",t:"fk",fk:"treinamentos",req:true,full:true},{k:"data_realizacao",l:"Data",t:"date",req:true},{k:"status",l:"Status",t:"select",o:"part_status",req:true},{k:"data_vencimento",l:"Vencimento",t:"date",help:"Em branco = calculado pela validade do treinamento"},{k:"certificado_path",l:"Certificado / lista de presença",t:"file",folder:"certificados"},{k:"observacao",l:"Observação",t:"textarea"}];
@@ -774,7 +736,7 @@ async function viewBeneficios(){
 }
 
 /* ================= navegação ================= */
-const VIEWS={documentos:viewDocumentos,exames:viewExames,treinamentos:viewTreinamentos,ocorrencias:viewOcorrencias,beneficios:viewBeneficios,painel:viewPainel,funcionarios:viewFuncionarios,ferias:viewFerias,atestados:viewAtestados,avaliacoes:viewAvaliacoes,pdi:viewPdi,candidatos:viewCandidatos,vagas:viewVagas,campanhas:viewCampanhas,cadastros:viewCadastros};
+const VIEWS={documentos:viewDocumentos,treinamentos:viewTreinamentos,ocorrencias:viewOcorrencias,beneficios:viewBeneficios,painel:viewPainel,funcionarios:viewFuncionarios,ferias:viewFerias,atestados:viewAtestados,avaliacoes:viewAvaliacoes,pdi:viewPdi,candidatos:viewCandidatos,vagas:viewVagas,campanhas:viewCampanhas,cadastros:viewCadastros};
 function drawTabs(){
   $("#tabs").innerHTML=TABS.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${t}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.tab));

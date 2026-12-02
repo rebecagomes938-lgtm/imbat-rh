@@ -3,12 +3,11 @@
 Sistema web do RH da IMBAT, ligado ao projeto Supabase **imbat-rh**.
 
 ## Módulos
-- **Painel**: indicadores; alertas de ASO, treinamentos e documentos vencendo; fim do contrato de experiência (45 e 90 dias); férias dos próximos 30 dias; aniversariantes e tempo de casa
-- **Funcionários**: cadastro completo e ficha com documentos, ASO, treinamentos, benefícios, ocorrências, férias, avaliações e histórico automático de cargo, setor, salário e situação
+- **Painel**: indicadores; alertas de treinamentos e documentos vencendo; fim do contrato de experiência (45 e 90 dias); férias dos próximos 30 dias; aniversariantes e tempo de casa
+- **Funcionários**: cadastro completo e ficha com documentos, treinamentos, benefícios, ocorrências, férias, avaliações e histórico automático de cargo, setor, salário e situação
 - **Documentos**: anexos por tipo, com validade, e pendências de documentos de admissão
 - **Férias**: períodos programados e saldo por funcionário
 - **Atestados**: lançamento com anexo do atestado
-- **Exames (ASO)**: admissional, periódico, retorno, mudança de risco e demissional, com vencimento automático de 12 meses
 - **Treinamentos**: catálogo (já vem com integração e NRs 06, 10, 23 e 35), participações, certificados e alerta de reciclagem
 - **Ocorrências**: advertências, suspensões, elogios, acidentes de trabalho, com documento assinado
 - **Benefícios**: tipos de benefício, vínculo por funcionário, custo para a empresa e desconto em folha
